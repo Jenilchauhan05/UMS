@@ -15,8 +15,6 @@ namespace UMS.Models
         public string ExamName { get; set; } = string.Empty;
         public DateTime ExamDate { get; set; } = DateTime.Now;
         public string ExamType { get; set; } = string.Empty;
-
-        [JsonIgnore]
         public ICollection<Marks>? Marks { get; set; } = new List<Marks>();
     }
 }

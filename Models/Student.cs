@@ -16,8 +16,7 @@ namespace UMS.Models
         public string StudentName { get; set; } = string.Empty;
         public string Phone { get; set; } = string.Empty;
         public string Photo { get; set; } = string.Empty;
-
-        [JsonIgnore]
+        public DateTime CreatedAt { get; set; } = DateTime.Now;
         public ICollection<Enrollment> Enrollments { get; set; } = new List<Enrollment>();
     }
 }

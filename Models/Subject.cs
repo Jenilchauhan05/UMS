@@ -17,9 +17,8 @@ namespace UMS.Models
         public int Credits { get; set; }
         public bool IsActive { get; set; } = true;
 
-        [JsonIgnore]
         public ICollection<Attendance>? Attendances { get; set; } = new List<Attendance>();
-        [JsonIgnore]
         public ICollection<Marks>? Marks { get; set; } = new List<Marks>();
+        public ICollection<AttendanceLog>? AttendanceLogs { get; set; } = new List<AttendanceLog>();
     }
 }

@@ -52,6 +52,41 @@ namespace UMS.Migrations
                     b.ToTable("Attendances");
                 });
 
+            modelBuilder.Entity("UMS.Models.AttendanceLog", b =>
+                {
+                    b.Property<int>("AttendanceLogId")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("AttendanceLogId"));
+
+                    b.Property<DateTime>("AttendanceDate")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("EnrollmentId")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsPresent")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("SubjectId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("SubjectId1")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("AttendanceLogId");
+
+                    b.HasIndex("EnrollmentId");
+
+                    b.HasIndex("SubjectId");
+
+                    b.HasIndex("SubjectId1");
+
+                    b.ToTable("AttendanceLogs");
+                });
+
             modelBuilder.Entity("UMS.Models.Course", b =>
                 {
                     b.Property<string>("CourseId")
@@ -69,6 +104,7 @@ namespace UMS.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("DepartmentId")
+                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<string>("Description")
@@ -199,6 +235,9 @@ namespace UMS.Migrations
                     b.Property<string>("FacultyId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("Designation")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
@@ -325,6 +364,9 @@ namespace UMS.Migrations
                     b.Property<string>("StudentId")
                         .HasColumnType("nvarchar(450)");
 
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("EnrollmentNo")
                         .HasColumnType("int");
 
@@ -436,11 +478,36 @@ namespace UMS.Migrations
                     b.Navigation("Subject");
                 });
 
+            modelBuilder.Entity("UMS.Models.AttendanceLog", b =>
+                {
+                    b.HasOne("UMS.Models.Enrollment", "Enrollment")
+                        .WithMany("AttendanceLogs")
+                        .HasForeignKey("EnrollmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("UMS.Models.Subject", "Subject")
+                        .WithMany()
+                        .HasForeignKey("SubjectId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("UMS.Models.Subject", null)
+                        .WithMany("AttendanceLogs")
+                        .HasForeignKey("SubjectId1");
+
+                    b.Navigation("Enrollment");
+
+                    b.Navigation("Subject");
+                });
+
             modelBuilder.Entity("UMS.Models.Course", b =>
                 {
                     b.HasOne("UMS.Models.Department", "Department")
                         .WithMany("Courses")
-                        .HasForeignKey("DepartmentId");
+                        .HasForeignKey("DepartmentId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
 
                     b.Navigation("Department");
                 });
@@ -581,6 +648,8 @@ namespace UMS.Migrations
 
             modelBuilder.Entity("UMS.Models.Enrollment", b =>
                 {
+                    b.Navigation("AttendanceLogs");
+
                     b.Navigation("Attendances");
 
                     b.Navigation("Marks");
@@ -614,6 +683,8 @@ namespace UMS.Migrations
 
             modelBuilder.Entity("UMS.Models.Subject", b =>
                 {
+                    b.Navigation("AttendanceLogs");
+
                     b.Navigation("Attendances");
 
                     b.Navigation("Marks");

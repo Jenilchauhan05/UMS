@@ -14,14 +14,9 @@ namespace UMS.Models
         public string SemesterName { get; set; } = string.Empty;
         public int SemesterNumber { get; set; } 
         public bool IsActive { get; set; } = true;
-
-        [JsonIgnore]
         public ICollection<Subject> Subjects { get; set; } = new List<Subject>();
-        [JsonIgnore]
         public ICollection<Faculty> Faculties { get; set; } = new List<Faculty>();
-        [JsonIgnore]
         public ICollection<Student> Students { get; set; } = new List<Student>();
-        [JsonIgnore]
         public ICollection<Exam> Exams { get; set; } = new List<Exam>();
     }
 }

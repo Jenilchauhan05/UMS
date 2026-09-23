@@ -1,11 +1,16 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMS.Data;
 using UMS.Models;
 using Microsoft.EntityFrameworkCore;
+using UMS.DTOs;
+using Microsoft.AspNetCore.Authorization;
+using UMS.Common;
+using System.Linq.Expressions;
 
 namespace UMS.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class EnrollmentController : ControllerBase
@@ -16,87 +21,193 @@ namespace UMS.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<Enrollment>>> GetEnrollments()
+        public async Task<ActionResult<PagedResultDTO<ResponseEnrollmentDTO>>> GetEnrollments([FromQuery] QueryParamsDTO queryParams)
         {
-            return await _context.Enrollments
+            var sortableFields = new Dictionary<string, Expression<Func<Enrollment, object>>>
+            {
+                ["EnrollmentId"] = e => e.EnrollmentId,
+                ["RollNo"] = e => e.RollNo,
+                ["AcademicYear"] = e => e.AcademicYear,
+                ["AdmissionDate"] = e => e.AdmissionDate,
+                ["StudentName"] = e => e.Student != null ? e.Student.StudentName : string.Empty
+            };
+
+            Expression<Func<Enrollment, bool>>? searchPredicate = null;
+            if (!string.IsNullOrWhiteSpace(queryParams.Search))
+            {
+                var search = queryParams.Search.Trim().ToLower();
+                searchPredicate = e => (e.Student != null && e.Student.StudentName.ToLower().Contains(search))
+                                    || (e.AcademicYear != null && e.AcademicYear.ToLower().Contains(search))
+                                    || (e.Division != null && e.Division.ToLower().Contains(search));
+            }
+
+            var result = await _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Semester)
                     .ThenInclude(s => s.Course)
-                        .ThenInclude(c => c.Department)
-                .ToListAsync();
+                .ToPagedResultAsync(
+                    queryParams,
+                    sortableFields,
+                    searchPredicate,
+                    e => new ResponseEnrollmentDTO
+                    {
+                        EnrollmentId = e.EnrollmentId,
+                        StudentId = e.StudentId,
+                        StudentName = e.Student != null ? e.Student.StudentName : string.Empty,
+                        SemesterId = e.SemesterId,
+                        SemesterName = e.Semester != null ? e.Semester.SemesterName : string.Empty,
+                        AcademicYear = e.AcademicYear,
+                        Status = e.Status,
+                        Division = e.Division,
+                        RollNo = e.RollNo
+                    },
+                    defaultSortKey: "EnrollmentId");
+
+            return Ok(result);
         }
         [HttpGet("{id}")]
-        public async Task<ActionResult<Enrollment>> GetEnrollment(int id)
+        public async Task<ActionResult<ResponseEnrollmentDTO>> GetEnrollment(int id)
         {
             var enrollment = await _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Semester)
                     .ThenInclude(s => s.Course)
-                        .ThenInclude(c => c.Department)
                 .FirstOrDefaultAsync(e => e.EnrollmentId == id);
             if (enrollment == null)
             {
                 return NotFound();
             }
-            return enrollment;
-        }
-        [HttpPost]
-        public async Task<ActionResult<Enrollment>> CreateEnrollment(Enrollment enrollment)
-        {
-            if (await EnrollmentExistsAsync(enrollment.EnrollmentId))
+            var responseEnrollment = new ResponseEnrollmentDTO
             {
-                return Conflict("Enrollment with the same ID already exists.");
+                EnrollmentId = enrollment.EnrollmentId,
+                StudentId = enrollment.StudentId,
+                StudentName = enrollment.Student != null ? enrollment.Student.StudentName : string.Empty,
+                SemesterId = enrollment.SemesterId,
+                SemesterName = enrollment.Semester != null ? enrollment.Semester.SemesterName : string.Empty,
+                AcademicYear = enrollment.AcademicYear,
+                Status = enrollment.Status,
+                Division = enrollment.Division,
+                RollNo = enrollment.RollNo
+            };
+            return Ok(responseEnrollment);
+        }
+        [Authorize(Roles = "Admin")]
+        [HttpPost]
+        public async Task<ActionResult<ResponseEnrollmentDTO>> CreateEnrollment(CreateEnrollmentDTO dto)
+        {
+            var studentExists = await _context.Students.AnyAsync(s => s.StudentId == dto.StudentId);
+            if (!studentExists)
+            {
+                return BadRequest("Student with the specified StudentId does not exist.");
             }
+            var semesterExists = await _context.Semesters.AnyAsync(s => s.SemesterId == dto.SemesterId);
+            if (!semesterExists)
+            {
+                return BadRequest("Semester with the specified SemesterId does not exist.");
+            }
+            var enrollment = new Enrollment
+            {
+                StudentId = dto.StudentId,
+                SemesterId = dto.SemesterId,
+                AcademicYear = dto.AcademicYear,
+                Status = true,
+                Division = dto.Division,
+                RollNo = dto.RollNo
+            };
             _context.Enrollments.Add(enrollment);
             await _context.SaveChangesAsync();
-            return CreatedAtAction("GetEnrollment", new { id = enrollment.EnrollmentId }, enrollment);
+
+            var savedEnrollment = await _context.Enrollments
+                .Include(e => e.Student)
+                .Include(e => e.Semester)
+                    .ThenInclude(s => s.Course)
+                        .ThenInclude(c => c.Department)
+                .FirstOrDefaultAsync(e => e.EnrollmentId == enrollment.EnrollmentId);
+            
+            var responseEnrollment = new ResponseEnrollmentDTO
+            {
+                EnrollmentId = savedEnrollment!.EnrollmentId,
+                StudentId = savedEnrollment.StudentId,
+                StudentName = savedEnrollment.Student != null ? savedEnrollment.Student.StudentName : string.Empty,
+                SemesterId = savedEnrollment.SemesterId,
+                SemesterName = savedEnrollment.Semester != null ? savedEnrollment.Semester.SemesterName : string.Empty,
+                AcademicYear = savedEnrollment.AcademicYear,
+                Status = savedEnrollment.Status,
+                Division = savedEnrollment.Division,
+                RollNo = savedEnrollment.RollNo
+            };
+            return CreatedAtAction(nameof(GetEnrollment), new { id = responseEnrollment.EnrollmentId }, responseEnrollment);
         }
+        [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
-        public async Task<IActionResult> UpdateEnrollment(int id, Enrollment enrollment)
+        public async Task<IActionResult> UpdateEnrollment(int id, UpdateEnrollmentDTO dto)
         {
             var existingEnrollment = await _context.Enrollments.FindAsync(id);
             if (existingEnrollment == null)
             {
                 return NotFound();
             }
-            if (!string.IsNullOrWhiteSpace(enrollment.StudentId))
+            if (!string.IsNullOrWhiteSpace(dto.StudentId))
             {
-                existingEnrollment.StudentId = enrollment.StudentId;
+                var studentExists = await _context.Students.AnyAsync(s => s.StudentId == dto.StudentId);
+                if (!studentExists)
+                {
+                    return BadRequest("Student with the specified StudentId does not exist.");
+                }
+                existingEnrollment.StudentId = dto.StudentId;
             }
-            if (!string.IsNullOrWhiteSpace(enrollment.SemesterId))
+            if (!string.IsNullOrWhiteSpace(dto.SemesterId))
             {
-                existingEnrollment.SemesterId = enrollment.SemesterId;
+                var semesterExists = await _context.Semesters.AnyAsync(s => s.SemesterId == dto.SemesterId);
+                if (!semesterExists)
+                {
+                    return BadRequest("Semester with the specified SemesterId does not exist.");
+                }
+                existingEnrollment.SemesterId = dto.SemesterId;
             }
-            if (!string.IsNullOrWhiteSpace(enrollment.AcademicYear))
+            if (!string.IsNullOrWhiteSpace(dto.AcademicYear))
             {
-                existingEnrollment.AcademicYear = enrollment.AcademicYear;
+                existingEnrollment.AcademicYear = dto.AcademicYear;
             }
-            if (enrollment.AdmissionDate != default(DateTime))
+            if (!string.IsNullOrWhiteSpace(dto.Division))
             {
-                existingEnrollment.AdmissionDate = enrollment.AdmissionDate;
+                existingEnrollment.Division = dto.Division;
             }
-            if (!string.IsNullOrWhiteSpace(enrollment.Status.ToString()))
+            if (dto.RollNo > 0)
             {
-                existingEnrollment.Status = enrollment.Status;
+                existingEnrollment.RollNo = dto.RollNo;
             }
-            if (!string.IsNullOrWhiteSpace(enrollment.Division))
-            {
-                existingEnrollment.Division = enrollment.Division;
-            }
-            if (enrollment.RollNo > 0)
-            {
-                existingEnrollment.RollNo = enrollment.RollNo;
-            }
+            existingEnrollment.Status = dto.Status;
             try
             {
                 await _context.SaveChangesAsync();
-                return Ok(existingEnrollment);
+                var savedEnrollment = await _context.Enrollments
+                    .Include(e => e.Student)
+                    .Include(e => e.Semester)
+                        .ThenInclude(s => s.Course)
+                            .ThenInclude(c => c.Department)
+                    .FirstOrDefaultAsync(e => e.EnrollmentId == existingEnrollment.EnrollmentId);
+
+                var responseEnrollment = new ResponseEnrollmentDTO
+                {
+                    EnrollmentId = savedEnrollment!.EnrollmentId,
+                    StudentId = savedEnrollment.StudentId,
+                    StudentName = savedEnrollment.Student != null ? savedEnrollment.Student.StudentName : string.Empty,
+                    SemesterId = savedEnrollment.SemesterId,
+                    SemesterName = savedEnrollment.Semester != null ? savedEnrollment.Semester.SemesterName : string.Empty,
+                    AcademicYear = savedEnrollment.AcademicYear,
+                    Status = savedEnrollment.Status,
+                    Division = savedEnrollment.Division,
+                    RollNo = savedEnrollment.RollNo
+                };
+                return Ok(responseEnrollment);
             }
             catch (Exception ex)
             {
                 return BadRequest(ex.Message);
             }
         }
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteEnrollment(int id)
         {

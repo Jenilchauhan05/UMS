@@ -1,11 +1,14 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMS.Data;
 using UMS.Models;
 using Microsoft.EntityFrameworkCore;
+using UMS.DTOs;
+using Microsoft.AspNetCore.Authorization;
 
 namespace UMS.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [ApiController]
     public class UserController : ControllerBase
@@ -16,12 +19,23 @@ namespace UMS.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<User>>> GetUsers()
+        public async Task<ActionResult<IEnumerable<ResponseUserDTO>>> GetUsers()
         {
-            return await _context.Users.Include(u => u.Role).ToListAsync();
+            var users = await _context.Users
+                .Include(u => u.Role)
+                .Select(u => new ResponseUserDTO
+                {
+                    UserId = u.UserId,
+                    RoleId = u.RoleId,
+                    RoleName = u.Role != null ? u.Role.RoleName : string.Empty,
+                    Email = u.Email,
+                    IsActive = u.IsActive
+                })
+                .ToListAsync();
+            return Ok(users);
         }
         [HttpGet("{id}")]
-        public async Task<ActionResult<User>> GetUser(int id)
+        public async Task<ActionResult<ResponseUserDTO>> GetUser(int id)
         {
             var user = await _context.Users
                 .Include(u => u.Role)
@@ -30,51 +44,103 @@ namespace UMS.Controllers
             {
                 return NotFound();
             }
-            return user;
+            var response = new ResponseUserDTO
+            {
+                UserId = user.UserId,
+                RoleId = user.RoleId,
+                RoleName = user.Role != null ? user.Role.RoleName : string.Empty,
+                Email = user.Email,
+                IsActive = user.IsActive
+            };
+            return Ok(response);
         }
         [HttpPost]
-        public async Task<ActionResult<User>> CreateUser(User user)
+        public async Task<ActionResult<ResponseUserDTO>> CreateUser(CreateUserDTO dto)
         {
-            if (string.IsNullOrWhiteSpace(user.Email))
+            var roleExists = await _context.Roles.AnyAsync(r => r.RoleId == dto.RoleId);
+            if (!roleExists)
             {
-                return BadRequest("Email is required.");
+                return BadRequest("Invalid role ID.");
             }
-            if (await UserExistsAsync(user.Email))
+            var emailExists = await _context.Users.AnyAsync(u => u.Email == dto.Email);
+            if (emailExists)
             {
                 return Conflict("Email already exists.");
             }
+            if (dto.Password.Length < 6 || string.IsNullOrWhiteSpace(dto.Password))
+            {
+                return BadRequest("Password must be at least 6 characters long.");
+            }
+            var user = new User
+            {
+                RoleId = dto.RoleId,
+                Email = dto.Email,
+                Password = BCrypt.Net.BCrypt.HashPassword(dto.Password),
+                IsActive = true
+            };
             _context.Users.Add(user);
             await _context.SaveChangesAsync();
-            return CreatedAtAction(nameof(GetUser), new { id = user.UserId }, user);
+
+            var role = await _context.Roles.FindAsync(dto.RoleId);
+            var response = new ResponseUserDTO
+            {
+                UserId = user.UserId,
+                RoleId = user.RoleId,
+                RoleName = role != null ? role.RoleName : string.Empty,
+                Email = user.Email,
+                IsActive = user.IsActive
+            };
+            return CreatedAtAction(nameof(GetUser), new { id = user.UserId }, response);
         }
         [HttpPatch("{id}")]
-        public async Task<IActionResult> UpdateUser(int id, User user)
+        public async Task<IActionResult> UpdateUser(int id, UpdateUserDTO dto)
         {
             var existingUser = await _context.Users.FindAsync(id);
             if (existingUser == null)
             {
                 return NotFound();
             }
-            if (!string.IsNullOrWhiteSpace(user.Email))
+            if (!string.IsNullOrWhiteSpace(dto.Email) && dto.Email != existingUser.Email)
             {
-                existingUser.Email = user.Email;
+                var emailExists = await _context.Users.AnyAsync(u => u.Email == dto.Email && u.UserId != id);
+                if (emailExists)
+                {
+                    return Conflict("Email already exists.");
+                }
+                existingUser.Email = dto.Email;
             }
-            if (!string.IsNullOrWhiteSpace(user.Password))
+            if (!string.IsNullOrWhiteSpace(dto.Password))
             {
-                existingUser.Password = user.Password;
+                if (dto.Password.Length < 6)
+                {
+                    return BadRequest("Password must be at least 6 characters long.");
+                } 
+                existingUser.Password = BCrypt.Net.BCrypt.HashPassword(dto.Password);
             }
-            if (user.IsActive != existingUser.IsActive)
+            existingUser.IsActive = dto.IsActive;
+            if (dto.RoleId != 0 && dto.RoleId != existingUser.RoleId)
             {
-                existingUser.IsActive = user.IsActive;
-            }
-            if (user.RoleId != 0)
-            {
-                existingUser.RoleId = user.RoleId;
+                var roleExists = await _context.Roles.AnyAsync(r => r.RoleId == dto.RoleId);
+                if (!roleExists)
+                {
+                    return BadRequest("Invalid role ID.");
+                }
+                existingUser.RoleId = dto.RoleId;
             }
             try
             {
                 await _context.SaveChangesAsync();
-                return Ok(existingUser);
+                var role = await _context.Roles.FindAsync(existingUser.RoleId);
+
+                var response = new ResponseUserDTO
+                {
+                    UserId = existingUser.UserId,
+                    RoleId = existingUser.RoleId,
+                    RoleName = role != null ? role.RoleName : string.Empty,
+                    Email = existingUser.Email,
+                    IsActive = existingUser.IsActive
+                };
+                return Ok(response);
             }
             catch (Exception ex)
             {

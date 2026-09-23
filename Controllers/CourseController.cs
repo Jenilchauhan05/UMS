@@ -1,12 +1,16 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMS.Data;
 using UMS.Models;
 using Microsoft.EntityFrameworkCore;
 using UMS.DTOs;
+using Microsoft.AspNetCore.Authorization;
+using UMS.Common;
+using System.Linq.Expressions;
 
 namespace UMS.Controllers
 {
+    [Authorize]
     [Route("api/[controller]")]
     [ApiController]
     public class CourseController : ControllerBase
@@ -18,26 +22,48 @@ namespace UMS.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ResponseCourseDTO>>> GetCourses()
+        public async Task<ActionResult<PagedResultDTO<ResponseCourseDTO>>> GetCourses([FromQuery] QueryParamsDTO queryParams)
         {
-            var courses = await _context.Courses
-                .Include(c => c.Department)
-                .Select(c => new ResponseCourseDTO
-                {
-                    CourseId = c.CourseId,
-                    DepartmentId = c.DepartmentId,
-                    DepartmentName = c.Department != null ? c.Department.DepartmentName : "",
-                    CourseName = c.CourseName,
-                    CourseCode = c.CourseCode,
-                    Duration = c.Duration,
-                    Description = c.Description,
-                    IsActive = c.IsActive,
-                    CreatedAt = c.CreatedAt,
-                    UpdatedAt = c.UpdatedAt
-                })
-                .ToListAsync();
+            var sortableFields = new Dictionary<string, Expression<Func<Course, object>>>
+            {
+                ["CourseName"] = c => c.CourseName,
+                ["CourseCode"] = c => c.CourseCode,
+                ["Duration"] = c => c.Duration,
+                ["CreatedAt"] = c => c.CreatedAt,
+                ["CourseId"] = c => c.CourseId
+            };
 
-            return Ok(courses);
+            Expression<Func<Course, bool>>? searchPredicate = null;
+            if (!string.IsNullOrWhiteSpace(queryParams.Search))
+            {
+                var search = queryParams.Search.Trim().ToLower();
+                searchPredicate = c => (c.CourseName != null && c.CourseName.ToLower().Contains(search))
+                                    || (c.CourseCode != null && c.CourseCode.ToLower().Contains(search))
+                                    || (c.Description != null && c.Description.ToLower().Contains(search));
+            }
+
+            var result = await _context.Courses
+                .Include(c => c.Department)
+                .ToPagedResultAsync(
+                    queryParams,
+                    sortableFields,
+                    searchPredicate,
+                    c => new ResponseCourseDTO
+                    {
+                        CourseId = c.CourseId,
+                        DepartmentId = c.DepartmentId,
+                        DepartmentName = c.Department != null ? c.Department.DepartmentName : "",
+                        CourseName = c.CourseName,
+                        CourseCode = c.CourseCode,
+                        Duration = c.Duration,
+                        Description = c.Description,
+                        IsActive = c.IsActive,
+                        CreatedAt = c.CreatedAt,
+                        UpdatedAt = c.UpdatedAt
+                    },
+                    defaultSortKey: "CourseName");
+
+            return Ok(result);
         }
 
         [HttpGet("{id}")]
@@ -67,6 +93,7 @@ namespace UMS.Controllers
             return Ok(responseCourse);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPost]
         public async Task<ActionResult<ResponseCourseDTO>> CreateCourse(CreateCourseDTO dto)
         {
@@ -111,6 +138,7 @@ namespace UMS.Controllers
             return CreatedAtAction(nameof(GetCourse), new { id = course.CourseId }, responseCourse);
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
         public async Task<IActionResult> UpdateCourse(string id, UpdateCourseDTO dto)
         {
@@ -172,6 +200,7 @@ namespace UMS.Controllers
             }
         }
 
+        [Authorize(Roles = "Admin")]
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteCourse(string id)
         {

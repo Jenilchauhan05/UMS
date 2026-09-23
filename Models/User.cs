@@ -17,9 +17,7 @@ namespace UMS.Models
         public string Password { get; set; } = string.Empty;
         public bool IsActive { get; set; } = true;
 
-        [JsonIgnore]
         public ICollection<Faculty> Faculties { get; set; } = new List<Faculty>();
-        [JsonIgnore]
         public ICollection<Student> Students { get; set; } = new List<Student>();
     }
 }

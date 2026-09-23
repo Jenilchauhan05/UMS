@@ -20,10 +20,8 @@ namespace UMS.Models
         public bool Status { get; set; } = true;
         public string Division { get; set; } = string.Empty;
         public int RollNo { get; set; }
-
-        [JsonIgnore]
         public ICollection<Attendance>? Attendances { get; set; } = new List<Attendance>();
-        [JsonIgnore]
         public ICollection<Marks>? Marks { get; set; } = new List<Marks>();
+        public ICollection<AttendanceLog>? AttendanceLogs { get; set; } = new List<AttendanceLog>();
     }
 }

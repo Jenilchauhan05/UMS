@@ -1,12 +1,14 @@
-﻿using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMS.Data;
 using UMS.Models;
 using Microsoft.EntityFrameworkCore;
 using UMS.DTOs;
+using Microsoft.AspNetCore.Authorization;
 
 namespace UMS.Controllers
 {
+    [Authorize(Roles = "Admin")]
     [Route("api/[controller]")]
     [ApiController]
     public class RoleController : ControllerBase
@@ -60,11 +62,16 @@ namespace UMS.Controllers
             {
                 RoleName = role.RoleName
             };
-
             _context.Roles.Add(newRole);
             await _context.SaveChangesAsync();
 
-            return CreatedAtAction(nameof(GetRole), new { id = newRole.RoleId }, newRole);
+            var responseRole = new ResponseRoleDTO
+            {
+                RoleId = newRole.RoleId,
+                RoleName = newRole.RoleName
+            };
+
+            return CreatedAtAction(nameof(GetRole), new { id = newRole.RoleId }, responseRole);
         }
 
         [HttpPatch("{id}")]
@@ -82,8 +89,9 @@ namespace UMS.Controllers
             try
             {
                 await _context.SaveChangesAsync();
-                var updatedRole = new UpdateRoleDTO
+                var updatedRole = new ResponseRoleDTO
                 {
+                    RoleId = existingRole.RoleId,
                     RoleName = existingRole.RoleName
                 };
                 return Ok(updatedRole);

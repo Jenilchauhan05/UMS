@@ -20,8 +20,9 @@ namespace UMS.Data
         public DbSet<Attendance> Attendances { get; set; }
         public DbSet<Exam> Exams { get; set; }
         public DbSet<Marks> Marks { get; set; }
+        public DbSet<AttendanceLog> AttendanceLogs { get; set; }
 
-    protected override void OnModelCreating(ModelBuilder modelBuilder)
+        protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
@@ -55,6 +56,12 @@ namespace UMS.Data
                 .HasOne(m => m.Exam)
                 .WithMany(e => e.Marks)
                 .HasForeignKey(m => m.ExamId)
+                .OnDelete(DeleteBehavior.Restrict);
+
+            modelBuilder.Entity<AttendanceLog>()
+                .HasOne(a => a.Subject)
+                .WithMany()
+                .HasForeignKey(a => a.SubjectId)
                 .OnDelete(DeleteBehavior.Restrict);
         }
     }
