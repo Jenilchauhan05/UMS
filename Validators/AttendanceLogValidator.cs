@@ -24,12 +24,17 @@ namespace UMS.Validators
             RuleFor(x => x.AttendanceDate)
                 .NotEmpty()
                 .WithMessage("Attendance date is required.")
-                .LessThanOrEqualTo(DateTime.Today)
+                .LessThanOrEqualTo(_ => DateTime.Today)
                 .WithMessage("Attendance date cannot be in the future.");
 
             RuleFor(x => x.Entries)
                 .NotEmpty()
                 .WithMessage("Attendance entries list cannot be empty.");
+
+            RuleFor(x => x.Entries)
+                .Must(entries => entries == null || entries.All(e => e != null)
+                    && entries.Select(e => e.EnrollmentId).Distinct().Count() == entries.Count)
+                .WithMessage("Each enrollment must appear exactly once.");
 
             RuleForEach(x => x.Entries)
                 .SetValidator(new StudentAttendanceEntryDTOValidator());

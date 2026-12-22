@@ -1,0 +1,7 @@
+.fee-slip { max-width: 640px; margin: 1rem auto; color: #17213a; background: white; padding: 2rem; }
+.fee-slip dl { display: grid; grid-template-columns: 40% 60%; overflow-wrap: anywhere; }
+@media print {
+  body:has(.fee-slip) > :not(.fee-slip), .fee-slip button { display: none !important; }
+  body:has(.fee-slip) { overflow: visible !important; background: white !important; }
+  .fee-slip { box-shadow: none !important; margin: 0; max-width: none; }
+}

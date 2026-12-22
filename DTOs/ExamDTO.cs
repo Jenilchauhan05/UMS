@@ -4,12 +4,14 @@
     {
         public string SemesterId { get; set; } = string.Empty;
         public string ExamName { get; set; } = string.Empty;
+        public DateTime? ExamDate { get; set; }
         public string ExamType { get; set; } = string.Empty;
     }
     public class UpdateExamDTO
     {
         public string SemesterId { get; set; } = string.Empty;
         public string ExamName { get; set; } = string.Empty;
+        public DateTime? ExamDate { get; set; }
         public string ExamType { get; set; } = string.Empty;
     }
     public class ResponseExamDTO
@@ -18,6 +20,7 @@
         public string SemesterId { get; set; } = string.Empty;
         public string SemesterName { get; set; } = string.Empty;
         public string ExamName { get; set; } = string.Empty;
+        public DateTime? ExamDate { get; set; }
         public string ExamType { get; set; } = string.Empty;
     }
 }

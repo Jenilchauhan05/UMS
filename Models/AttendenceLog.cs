@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.ComponentModel.DataAnnotations.Schema;
 using System.Text.Json.Serialization;
@@ -16,6 +16,8 @@ namespace UMS.Models
         [ForeignKey("SubjectId")]
         public Subject? Subject { get; set; }
         public DateTime AttendanceDate { get; set; } = DateTime.Today;
+        // Historical entries have no recorded marker.
+        public int? MarkedByUserId { get; set; }
         public bool IsPresent { get; set; }
     }
 }

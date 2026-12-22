@@ -41,7 +41,7 @@ namespace UMS.Controllers
 
             var result = await _context.Exams
                 .Include(e => e.Semester)
-                    .ThenInclude(s => s.Course)
+                    .ThenInclude(s => s!.Course)
                 .ToPagedResultAsync(
                     queryParams,
                     sortableFields,
@@ -52,6 +52,7 @@ namespace UMS.Controllers
                         SemesterId = e.SemesterId,
                         SemesterName = e.Semester != null ? e.Semester.SemesterName : string.Empty,
                         ExamName = e.ExamName,
+                        ExamDate = e.ExamDate,
                         ExamType = e.ExamType
                     },
                     defaultSortKey: "ExamName");
@@ -63,7 +64,7 @@ namespace UMS.Controllers
         {
             var exam = await _context.Exams
                 .Include(e => e.Semester)
-                    .ThenInclude(s => s.Course)
+                    .ThenInclude(s => s!.Course)
                 .FirstOrDefaultAsync(e => e.ExamId == id);
 
             if (exam == null)
@@ -76,6 +77,7 @@ namespace UMS.Controllers
                 SemesterId = exam.SemesterId,
                 SemesterName = exam.Semester != null ? exam.Semester.SemesterName : string.Empty,
                 ExamName = exam.ExamName,
+                ExamDate = exam.ExamDate,
                 ExamType = exam.ExamType
             };
             return Ok(responseExam);
@@ -99,6 +101,7 @@ namespace UMS.Controllers
             {
                 SemesterId = dto.SemesterId,
                 ExamName = dto.ExamName,
+                ExamDate = dto.ExamDate ?? DateTime.Now,
                 ExamType = dto.ExamType
             };
             _context.Exams.Add(exam);
@@ -106,7 +109,7 @@ namespace UMS.Controllers
 
             var saved = await _context.Exams
                 .Include(e => e.Semester)
-                    .ThenInclude(s => s.Course)
+                    .ThenInclude(s => s!.Course)
                 .FirstOrDefaultAsync(e => e.ExamId == exam.ExamId);
 
             var response = new ResponseExamDTO
@@ -114,6 +117,7 @@ namespace UMS.Controllers
                 ExamId = saved!.ExamId,
                 SemesterId = saved.SemesterId,
                 ExamName = saved.ExamName,
+                ExamDate = saved.ExamDate,
                 ExamType = saved.ExamType
             };
 
@@ -136,12 +140,15 @@ namespace UMS.Controllers
                 {
                     return BadRequest("semester does not exist");
                 }
+                if (existingExam.SemesterId != dto.SemesterId && await _context.Marks.AnyAsync(m => m.ExamId == id))
+                    return Conflict("Cannot move an exam with marks to another semester.");
                 existingExam.SemesterId = dto.SemesterId;
             }
             if (!string.IsNullOrWhiteSpace(dto.ExamName))
             {
                 existingExam.ExamName = dto.ExamName;
             }
+            if (dto.ExamDate.HasValue) existingExam.ExamDate = dto.ExamDate.Value;
             if (!string.IsNullOrWhiteSpace(dto.ExamType))
             {
                 existingExam.ExamType = dto.ExamType;
@@ -152,7 +159,7 @@ namespace UMS.Controllers
                 
                 var saved = await _context.Exams
                     .Include(e => e.Semester)
-                        .ThenInclude(s => s.Course)
+                        .ThenInclude(s => s!.Course)
                     .FirstOrDefaultAsync(e => e.ExamId == existingExam.ExamId);
 
                 var response = new ResponseExamDTO
@@ -161,6 +168,7 @@ namespace UMS.Controllers
                     SemesterId = saved.SemesterId,
                     SemesterName = saved.Semester != null ? saved.Semester.SemesterName : string.Empty,
                     ExamName = saved.ExamName,
+                    ExamDate = saved.ExamDate,
                     ExamType = saved.ExamType
                 };
                 return Ok(response);
@@ -174,14 +182,18 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteExam(int id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var exam = await _context.Exams.FindAsync(id);
             if (exam == null)
             {
                 return NotFound();
             }
 
+            if (await _context.Marks.AnyAsync(m => m.ExamId == id))
+                return Conflict("This exam has linked records and cannot be deleted.");
             _context.Exams.Remove(exam);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
 
             return NoContent();
         }

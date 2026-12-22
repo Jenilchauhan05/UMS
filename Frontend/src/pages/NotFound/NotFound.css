@@ -1,0 +1,23 @@
+.notfound-container {
+  min-height: 60vh;
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border-color);
+  margin-top: 2rem;
+  box-shadow: var(--card-shadow);
+  animation: fadeInUp 0.4s ease-out;
+}
+
+.icon-wrapper-notfound {
+  animation: pulse 2s infinite;
+}
+
+.max-width-sm {
+  max-width: 420px;
+}
+
+@keyframes pulse {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+  100% { transform: scale(1); }
+}

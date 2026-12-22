@@ -22,13 +22,16 @@ namespace UMS.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<ActionResult<PagedResultDTO<ResponseSemesterDTO>>> GetSemesters([FromQuery] QueryParamsDTO queryParams)
+        public async Task<ActionResult<PagedResultDTO<ResponseSemesterDTO>>> GetSemesters([FromQuery] QueryParamsDTO queryParams,
+            [FromQuery] bool? isActive = null, [FromQuery] string? courseId = null)
         {
             var sortableFields = new Dictionary<string, Expression<Func<Semester, object>>>
             {
                 ["SemesterName"] = s => s.SemesterName,
                 ["SemesterNumber"] = s => s.SemesterNumber,
-                ["SemesterId"] = s => s.SemesterId
+                ["SemesterId"] = s => s.SemesterId,
+                ["CourseName"] = s => s.Course!.CourseName,
+                ["IsActive"] = s => s.IsActive
             };
 
             Expression<Func<Semester, bool>>? searchPredicate = null;
@@ -39,7 +42,11 @@ namespace UMS.Controllers
                                     || (s.Course != null && s.Course.CourseName.ToLower().Contains(search));
             }
 
-            var result = await _context.Semesters
+            var query = _context.Semesters.AsNoTracking();
+            if (isActive.HasValue) query = query.Where(row => row.IsActive == isActive.Value);
+            if (!string.IsNullOrWhiteSpace(courseId)) query = query.Where(row => row.CourseId == courseId);
+
+            var result = await query
                 .Include(s => s.Course)
                 .ToPagedResultAsync(
                     queryParams,
@@ -164,13 +171,22 @@ namespace UMS.Controllers
 
         public async Task<IActionResult> DeleteSemester(string id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var semester = await _context.Semesters.FindAsync(id);
             if (semester == null)
             {
                 return NotFound();
             }
+            if (await _context.Subjects.AnyAsync(row => row.SemesterId == id) ||
+                await _context.Faculties.AnyAsync(row => row.SemesterId == id) ||
+                await _context.Enrollments.AnyAsync(row => row.SemesterId == id) ||
+                await _context.Exams.AnyAsync(row => row.SemesterId == id) ||
+                await _context.Students.AnyAsync(row => EF.Property<string?>(row, "SemesterId") == id))
+                return Conflict("This semester is in use. Reassign linked records before deleting it.");
+
             _context.Semesters.Remove(semester);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
         private bool SemesterExists(string id)

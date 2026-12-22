@@ -1,0 +1,422 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+/* Color Variables and Theme System */
+:root {
+  --font-family: 'Outfit', sans-serif;
+  --bg-primary: #F8FAFC;
+  --bg-secondary: #FFFFFF;
+  --bg-sidebar: #0f172a;
+  --bg-sidebar-hover: #1e293b;
+  --text-primary: #475569;
+  --text-secondary: #64748B;
+  --text-muted: #94a3b8;
+  --text-light: #f8fafc;
+  --primary: #2563EB;
+  --primary-hover: #1D4ED8;
+  --primary-light: #eff6ff;
+  --success: #16A34A;
+  --success-light: #dcfce7;
+  --danger: #DC2626;
+  --danger-light: #fee2e2;
+  --warning: #F59E0B;
+  --warning-light: #fef3c7;
+  --info: #2563EB;
+  --info-light: #eff6ff;
+  --border-color: #E5E7EB;
+  --card-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -2px rgba(0, 0, 0, 0.05);
+  --card-shadow-hover: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -4px rgba(0, 0, 0, 0.08);
+  --radius-sm: 0.375rem;
+  --radius-md: 0.5rem;
+  --radius-lg: 0.75rem;
+  --radius-xl: 1rem;
+  --sidebar-width: 260px;
+  --sidebar-collapsed-width: 70px;
+  --navbar-height: 70px;
+  --transition-speed: 0.3s;
+  
+  --text-header: #1E293B;
+  --text-label: #334155;
+}
+
+body.dark-theme {
+  --bg-primary: #0b0f19;
+  --bg-secondary: #111827;
+  --bg-sidebar: #0d111c;
+  --bg-sidebar-hover: #151d30;
+  --text-primary: #cbd5e1;
+  --text-secondary: #94a3b8;
+  --text-muted: #6b7280;
+  --primary-light: rgba(37, 99, 235, 0.15);
+  --border-color: #334155;
+  --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.3), 0 2px 4px -2px rgb(0 0 0 / 0.3);
+  --text-header: #f8fafc;
+  --text-label: #cbd5e1;
+}
+
+/* Global Styles */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+body {
+  font-family: var(--font-family);
+  background-color: var(--bg-primary);
+  color: var(--text-primary);
+  overflow-x: hidden;
+  transition: background-color var(--transition-speed), color var(--transition-speed);
+}
+
+a {
+  text-decoration: none;
+  color: var(--primary);
+  transition: color var(--transition-speed);
+}
+a:hover {
+  color: var(--primary-hover);
+}
+
+/* Scrollbar Customization */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: var(--border-color);
+  border-radius: 10px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--text-muted);
+}
+
+/* Core Layouts Grid */
+.auth-wrapper {
+  min-height: 100vh;
+  display: flex;
+  background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 50%, #0f172a 100%);
+  overflow: hidden;
+}
+
+.admin-wrapper {
+  display: flex;
+  min-height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+}
+
+.main-content {
+  flex-grow: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  margin-left: var(--sidebar-width);
+  transition: margin-left var(--transition-speed) ease;
+  width: calc(100% - var(--sidebar-width));
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.main-content.collapsed {
+  margin-left: var(--sidebar-collapsed-width);
+  width: calc(100% - var(--sidebar-collapsed-width));
+}
+
+.page-body {
+  flex-grow: 1;
+  padding: 1.75rem 2rem;
+  background-color: var(--bg-primary);
+}
+
+/* Layout Responsiveness helpers */
+@media (max-width: 991.98px) {
+  .main-content {
+    margin-left: 0 !important;
+    width: 100% !important;
+  }
+}
+
+/* Components - Breadcrumbs */
+.breadcrumb-container {
+  display: flex;
+  align-items: center;
+  margin-bottom: 1.5rem;
+}
+
+.breadcrumb-nav .breadcrumb {
+  background: transparent;
+  padding: 0;
+  margin: 0;
+}
+
+.breadcrumb-item + .breadcrumb-item::before {
+  color: var(--text-muted);
+}
+
+.breadcrumb-item a {
+  color: var(--text-secondary);
+  font-weight: 500;
+}
+
+.breadcrumb-item.active {
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* Form Styles */
+.form-label {
+  font-weight: 600;
+  color: var(--text-secondary);
+  font-size: 0.875rem;
+  margin-bottom: 0.5rem;
+}
+
+.form-label.required::after {
+  content: " *";
+  color: var(--danger);
+}
+
+.form-control, .form-select {
+  border-radius: var(--radius-md);
+  border: 1px solid var(--border-color);
+  padding: 0.625rem 0.875rem;
+  font-size: 0.925rem;
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+  background-color: var(--bg-secondary);
+  color: var(--text-primary);
+}
+
+/* Table Style Override */
+.table-responsive {
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-secondary);
+  overflow: hidden;
+}
+
+.custom-table {
+  margin-bottom: 0;
+}
+
+.custom-table th {
+  background-color: var(--bg-primary) !important;
+  color: var(--text-secondary);
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  padding: 1rem 1.25rem;
+  border-bottom: 1px solid var(--border-color);
+}
+
+.custom-table td {
+  padding: 1rem 1.25rem;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--border-color);
+  font-size: 0.875rem;
+  color: var(--text-primary);
+}
+
+.custom-table tbody tr {
+  transition: background-color 0.15s;
+}
+
+.custom-table tbody tr:hover {
+  background-color: var(--primary-light) !important;
+}
+
+/* Animations */
+@keyframes fadeInUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.fade-in-up {
+  animation: fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.card-hover-effect {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.card-hover-effect:hover {
+  transform: translateY(-4px);
+  box-shadow: var(--card-shadow-hover) !important;
+}
+
+.btn-hover-effect {
+  transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+.btn-hover-effect:hover {
+  transform: translateY(-1px);
+}
+.btn-hover-effect:active {
+  transform: translateY(1px);
+}
+
+/* Badge Styles */
+.badge-status {
+  padding: 0.35em 0.65em;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border-radius: 50rem;
+}
+.badge-active {
+  background-color: var(--success-light);
+  color: var(--success);
+}
+.badge-inactive {
+  background-color: var(--danger-light);
+  color: var(--danger);
+}
+
+/* Dark mode inputs override for Bootstrap autocomplete etc */
+body.dark-theme .form-control:-webkit-autofill {
+  -webkit-box-shadow: 0 0 0 30px var(--bg-secondary) inset !important;
+  -webkit-text-fill-color: var(--text-primary) !important;
+}
+
+/* University Theme UI Overrides */
+.bg-secondary {
+  background-color: var(--bg-secondary) !important;
+}
+
+.card, .rounded-lg {
+  border-radius: 16px !important;
+  box-shadow: var(--card-shadow) !important;
+  border: 1px solid var(--border-color) !important;
+  background-color: var(--bg-secondary) !important;
+  padding: 1.5rem !important;
+}
+
+h1, h2, h3, h4, h5, h6, .card-title, .modal-title {
+  color: var(--text-header) !important;
+  font-weight: 700 !important;
+}
+
+.form-label, label {
+  color: var(--text-label) !important;
+  font-weight: 500 !important;
+}
+
+hr {
+  border-top: 1px solid var(--border-color) !important;
+  opacity: 1 !important;
+  margin: 1.5rem 0 !important;
+}
+
+.form-control, .form-select {
+  background-color: var(--bg-secondary) !important;
+  border: 1px solid var(--border-color) !important;
+  color: var(--text-primary) !important;
+  border-radius: 8px !important;
+  padding: 0.625rem 0.875rem !important;
+  font-size: 0.925rem !important;
+}
+
+.form-control:focus, .form-select:focus {
+  border-color: var(--primary) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15) !important;
+  background-color: var(--bg-secondary) !important;
+}
+
+.btn-primary {
+  background-color: var(--primary) !important;
+  border-color: var(--primary) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+  padding: 0.5rem 1.25rem !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+.btn-primary:hover {
+  background-color: var(--primary-hover) !important;
+  border-color: var(--primary-hover) !important;
+}
+
+.btn-outline-secondary, .btn-secondary {
+  background-color: #f3f4f6 !important;
+  border-color: #e5e7eb !important;
+  color: #475569 !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+  padding: 0.5rem 1.25rem !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+.btn-outline-secondary:hover, .btn-secondary:hover {
+  background-color: #e5e7eb !important;
+  color: #1e293b !important;
+}
+
+.btn-danger {
+  background-color: var(--danger) !important;
+  border-color: var(--danger) !important;
+  color: #ffffff !important;
+  border-radius: 8px !important;
+  font-weight: 500 !important;
+  padding: 0.5rem 1.25rem !important;
+  transition: all 0.2s ease-in-out !important;
+}
+
+.btn-danger:hover {
+  background-color: #b91c1c !important;
+  border-color: #b91c1c !important;
+}
+
+/* Fix input icons background in login/signup */
+.input-group-custom .form-control {
+  padding-left: 2.75rem !important;
+}
+.input-group-icon {
+  z-index: 10 !important;
+}
+.bg-primary-light {
+  background-color: var(--primary-light) !important;
+}
+
+/* Faculty Role: View Only for Masters (Department, Course, Semester, Subject) */
+.role-faculty.path-department table.custom-table th:last-child,
+.role-faculty.path-department table.custom-table td:last-child,
+.role-faculty.path-course table.custom-table th:last-child,
+.role-faculty.path-course table.custom-table td:last-child,
+.role-faculty.path-semester table.custom-table th:last-child,
+.role-faculty.path-semester table.custom-table td:last-child,
+.role-faculty.path-subject table.custom-table th:last-child,
+.role-faculty.path-subject table.custom-table td:last-child {
+  display: none !important;
+}
+
+.role-faculty.path-department a[href$="/add"],
+.role-faculty.path-course a[href$="/add"],
+.role-faculty.path-semester a[href$="/add"],
+.role-faculty.path-subject a[href$="/add"] {
+  display: none !important;
+}
+
+/* Student Role: View Only for all accessible routes */
+.role-student:not(.path-profile, .path-my-fees, .path-my-requests, .path-give-feedback) table.custom-table:not(.weekly-timetable) th:last-child,
+.role-student:not(.path-profile, .path-my-fees, .path-my-requests, .path-give-feedback) table.custom-table:not(.weekly-timetable) td:last-child,
+.role-student:not(.path-profile) a[href$="/add"],
+.role-student:not(.path-profile) a[href$="/take"],
+.role-student:not(.path-profile) a[href*="/add?"],
+.role-student:not(.path-profile) a[href*="/take?"] {
+  display: none !important;
+}

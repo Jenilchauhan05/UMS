@@ -1,0 +1,32 @@
+.footer-custom {
+    background: #1E293B;
+    color: #F8FAFC;
+}
+
+.footer-custom h5,
+.footer-custom h6 {
+    color: #FFFFFF;
+    font-weight: 700;
+}
+
+.footer-custom p,
+.footer-custom li,
+.footer-custom a,
+.footer-custom span {
+    color: #E2E8F0 !important;
+    font-weight: 600;
+}
+
+.footer-custom a:hover {
+    color: #3B82F6 !important;
+    transition: 0.3s ease;
+}
+
+.social-icons svg {
+    color: #CBD5E1;
+    transition: 0.3s;
+}
+
+.social-icons svg:hover {
+    color: #3B82F6;
+}

@@ -22,7 +22,8 @@ namespace UMS.Controllers
         }
 
         [HttpGet]
-        public async Task<ActionResult<PagedResultDTO<ResponseCourseDTO>>> GetCourses([FromQuery] QueryParamsDTO queryParams)
+        public async Task<ActionResult<PagedResultDTO<ResponseCourseDTO>>> GetCourses([FromQuery] QueryParamsDTO queryParams,
+            [FromQuery] bool? isActive = null, [FromQuery] string? departmentId = null)
         {
             var sortableFields = new Dictionary<string, Expression<Func<Course, object>>>
             {
@@ -30,7 +31,9 @@ namespace UMS.Controllers
                 ["CourseCode"] = c => c.CourseCode,
                 ["Duration"] = c => c.Duration,
                 ["CreatedAt"] = c => c.CreatedAt,
-                ["CourseId"] = c => c.CourseId
+                ["CourseId"] = c => c.CourseId,
+                ["DepartmentName"] = c => c.Department!.DepartmentName,
+                ["IsActive"] = c => c.IsActive
             };
 
             Expression<Func<Course, bool>>? searchPredicate = null;
@@ -42,7 +45,11 @@ namespace UMS.Controllers
                                     || (c.Description != null && c.Description.ToLower().Contains(search));
             }
 
-            var result = await _context.Courses
+            var query = _context.Courses.AsNoTracking();
+            if (isActive.HasValue) query = query.Where(row => row.IsActive == isActive.Value);
+            if (!string.IsNullOrWhiteSpace(departmentId)) query = query.Where(row => row.DepartmentId == departmentId);
+
+            var result = await query
                 .Include(c => c.Department)
                 .ToPagedResultAsync(
                     queryParams,
@@ -140,7 +147,7 @@ namespace UMS.Controllers
 
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
-        public async Task<IActionResult> UpdateCourse(string id, UpdateCourseDTO dto)
+        public async Task<IActionResult> UpdateCourse(string id, UpdateCourseDTO dto, [FromQuery] bool clearDescription = false)
         {
             var existingCourse = await _context.Courses.FindAsync(id);
             if (existingCourse == null)
@@ -169,7 +176,8 @@ namespace UMS.Controllers
             {
                 existingCourse.Duration = dto.Duration;
             }
-            if (!string.IsNullOrWhiteSpace(dto.Description))
+            if (clearDescription) existingCourse.Description = string.Empty;
+            else if (!string.IsNullOrWhiteSpace(dto.Description))
             {
                 existingCourse.Description = dto.Description;
             }
@@ -204,13 +212,18 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteCourse(string id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var course = await _context.Courses.FindAsync(id);
             if (course == null)
             {
                 return NotFound();
             }
+            if (await _context.Semesters.AnyAsync(row => row.CourseId == id))
+                return Conflict("This course is in use. Reassign linked records before deleting it.");
+
             _context.Courses.Remove(course);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
 

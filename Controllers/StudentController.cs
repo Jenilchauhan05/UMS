@@ -20,6 +20,10 @@ namespace UMS.Controllers
         {
             _context = context;
         }
+        private IQueryable<Student> VisibleStudents => User.IsInRole("Faculty")
+            ? _context.Students.Where(s => s.Enrollments!.Any())
+            : _context.Students;
+
         [HttpGet]
         public async Task<ActionResult<PagedResultDTO<ResponseStudentDTO>>> GetStudents([FromQuery] QueryParamsDTO queryParams)
         {
@@ -41,7 +45,8 @@ namespace UMS.Controllers
                                     || (s.Phone != null && s.Phone.ToLower().Contains(search));
             }
 
-            var result = await _context.Students
+            var includePrivate = !User.IsInRole("Faculty");
+            var result = await VisibleStudents
                 .Include(s => s.User)
                 .ToPagedResultAsync(
                     queryParams,
@@ -50,11 +55,22 @@ namespace UMS.Controllers
                     s => new ResponseStudentDTO
                     {
                         StudentId = s.StudentId,
+                        OverallPercentage = _context.Marks.Where(m => m.Enrollment!.StudentId == s.StudentId)
+                            .Average(m => (decimal?)(m.InternalMarks + m.ExternalMarks)),
                         UserId = s.UserId,
                         UserEmail = s.User != null ? s.User.Email : string.Empty,
                         EnrollmentNumber = s.EnrollmentNo,
                         StudentName = s.StudentName,
                         Phone = s.Phone,
+                        DateOfBirth = includePrivate ? s.DateOfBirth : null,
+                        Gender = includePrivate ? s.Gender : null,
+                        BloodGroup = includePrivate ? s.BloodGroup : null,
+                        Address = includePrivate ? s.Address : null,
+                        FatherName = includePrivate ? s.FatherName : null,
+                        FatherPhone = includePrivate ? s.FatherPhone : null,
+                        MotherName = includePrivate ? s.MotherName : null,
+                        MotherPhone = includePrivate ? s.MotherPhone : null,
+                        Status = includePrivate ? s.Status : null,
                         Photo = s.Photo
                     },
                     defaultSortKey: "StudentName");
@@ -64,7 +80,7 @@ namespace UMS.Controllers
         [HttpGet("{id}")]
         public async Task<ActionResult<ResponseStudentDTO>> GetStudent(string id)
         {
-            var student = await _context.Students
+            var student = await VisibleStudents
                 .Include(s => s.User)
                 .FirstOrDefaultAsync(s => s.StudentId == id);
             if (student == null)
@@ -74,11 +90,22 @@ namespace UMS.Controllers
             var responseStudent = new ResponseStudentDTO
             {
                 StudentId = student.StudentId,
+                OverallPercentage = await _context.Marks.Where(m => m.Enrollment!.StudentId == student.StudentId)
+                    .AverageAsync(m => (decimal?)(m.InternalMarks + m.ExternalMarks)),
                 UserId = student.UserId,
                 UserEmail = student.User?.Email ?? string.Empty,
                 EnrollmentNumber = student.EnrollmentNo,
                 StudentName = student.StudentName,
                 Phone = student.Phone,
+                DateOfBirth = !User.IsInRole("Faculty") ? student.DateOfBirth : null,
+                Gender = !User.IsInRole("Faculty") ? student.Gender : null,
+                BloodGroup = !User.IsInRole("Faculty") ? student.BloodGroup : null,
+                Address = !User.IsInRole("Faculty") ? student.Address : null,
+                FatherName = !User.IsInRole("Faculty") ? student.FatherName : null,
+                FatherPhone = !User.IsInRole("Faculty") ? student.FatherPhone : null,
+                MotherName = !User.IsInRole("Faculty") ? student.MotherName : null,
+                MotherPhone = !User.IsInRole("Faculty") ? student.MotherPhone : null,
+                Status = !User.IsInRole("Faculty") ? student.Status : null,
                 Photo = student.Photo
             };
             return Ok(responseStudent);
@@ -87,7 +114,7 @@ namespace UMS.Controllers
         [HttpPost]
         public async Task<ActionResult<ResponseStudentDTO>> CreateStudent(CreateStudentDTO dto)
         {
-            var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId);
+            var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId && u.Role!.RoleName == "Student");
             if (!userExists)
             {
                 return BadRequest("User with the specified UserId does not exist.");
@@ -102,6 +129,7 @@ namespace UMS.Controllers
             {
                 return Conflict("A student with the specified EnrollmentNumber already exists.");
             }
+            if (!string.IsNullOrWhiteSpace(dto.Photo)) return Forbid();
             var student = new Student
             {
                 StudentId = Guid.NewGuid().ToString(),
@@ -109,9 +137,10 @@ namespace UMS.Controllers
                 EnrollmentNo = dto.EnrollmentNumber,
                 StudentName = dto.StudentName,
                 Phone = dto.Phone,
-                Photo = dto.Photo
+                Photo = string.Empty
             };
             
+            dto.ApplyProfile(student);
             _context.Students.Add(student);
             await _context.SaveChangesAsync();
 
@@ -124,6 +153,15 @@ namespace UMS.Controllers
                 EnrollmentNumber = student.EnrollmentNo,
                 StudentName = student.StudentName,
                 Phone = student.Phone,
+                DateOfBirth = !User.IsInRole("Faculty") ? student.DateOfBirth : null,
+                Gender = !User.IsInRole("Faculty") ? student.Gender : null,
+                BloodGroup = !User.IsInRole("Faculty") ? student.BloodGroup : null,
+                Address = !User.IsInRole("Faculty") ? student.Address : null,
+                FatherName = !User.IsInRole("Faculty") ? student.FatherName : null,
+                FatherPhone = !User.IsInRole("Faculty") ? student.FatherPhone : null,
+                MotherName = !User.IsInRole("Faculty") ? student.MotherName : null,
+                MotherPhone = !User.IsInRole("Faculty") ? student.MotherPhone : null,
+                Status = !User.IsInRole("Faculty") ? student.Status : null,
                 Photo = student.Photo
             };
             return CreatedAtAction(nameof(GetStudent), new { id = student.StudentId }, responseStudent);
@@ -131,7 +169,7 @@ namespace UMS.Controllers
 
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
-        public async Task<IActionResult> UpdateStudent(string id, UpdateStudentDTO dto)
+        public async Task<IActionResult> UpdateStudent(string id, UpdateStudentDTO dto, [FromQuery] bool clearPhoto = false)
         {
             var existingStudent = await _context.Students.FindAsync(id);
             if (existingStudent == null)
@@ -146,10 +184,9 @@ namespace UMS.Controllers
             {
                 existingStudent.Phone = dto.Phone;
             }
-            if (!string.IsNullOrWhiteSpace(dto.Photo))
-            {
-                existingStudent.Photo = dto.Photo;
-            }
+            dto.ApplyProfile(existingStudent);
+            if (clearPhoto || (!string.IsNullOrWhiteSpace(dto.Photo) && dto.Photo != existingStudent.Photo))
+                return Forbid();
             if (dto.EnrollmentNumber != 0 && dto.EnrollmentNumber != existingStudent.EnrollmentNo)
             {
                 var enrollmentExists = await _context.Students.AnyAsync(s => s.EnrollmentNo == dto.EnrollmentNumber && s.StudentId != id);
@@ -161,7 +198,7 @@ namespace UMS.Controllers
             }
             if (dto.UserId != 0 && dto.UserId != existingStudent.UserId)
             {
-                var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId);
+                var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId && u.Role!.RoleName == "Student");
                 if (!userExists)
                 {
                     return BadRequest("User with the specified UserId does not exist.");
@@ -185,6 +222,15 @@ namespace UMS.Controllers
                     EnrollmentNumber = existingStudent.EnrollmentNo,
                     StudentName = existingStudent.StudentName,
                     Phone = existingStudent.Phone,
+                    DateOfBirth = existingStudent.DateOfBirth,
+                    Gender = existingStudent.Gender,
+                    BloodGroup = existingStudent.BloodGroup,
+                    Address = existingStudent.Address,
+                    FatherName = existingStudent.FatherName,
+                    FatherPhone = existingStudent.FatherPhone,
+                    MotherName = existingStudent.MotherName,
+                    MotherPhone = existingStudent.MotherPhone,
+                    Status = existingStudent.Status,
                     Photo = existingStudent.Photo
                 };
                 return Ok(responseStudent);
@@ -198,13 +244,17 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteStudent(string id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var student = await _context.Students.FindAsync(id);
             if (student == null)
             {
                 return NotFound();
             }
+            if (await _context.Enrollments.AnyAsync(e => e.StudentId == id))
+                return Conflict("This student has linked records and cannot be deleted.");
             _context.Students.Remove(student);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
         private async Task<bool> StudentExistsAsync(string id)

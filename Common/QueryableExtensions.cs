@@ -52,7 +52,7 @@ namespace UMS.Common
             };
         }
 
-        private static IQueryable<TSource> ApplySorting<TSource>(
+        internal static IQueryable<TSource> ApplySorting<TSource>(
             IQueryable<TSource> query,
             string? sortBy,
             string? sortOrder,

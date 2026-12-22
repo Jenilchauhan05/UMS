@@ -29,6 +29,14 @@ namespace UMS.Controllers
                 return BadRequest("Attendance data is null or empty.");
             }
 
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var ids = dto.Entries.Select(e => e.EnrollmentId).ToArray();
+            var eligible = await _context.Enrollments.CountAsync(e => ids.Contains(e.EnrollmentId)
+                && (!User.IsInRole("Faculty") || e.Status)
+                && _context.Subjects.Any(s => s.SubjectId == dto.SubjectId && s.SemesterId == e.SemesterId));
+            if (eligible != ids.Length)
+                return User.IsInRole("Faculty") ? Forbid() : BadRequest("Check enrollment and subject semester.");
+
             foreach (var entry in dto.Entries)
             {
                 bool alreadyMarked = await _context.AttendanceLogs.AnyAsync(a =>
@@ -44,6 +52,7 @@ namespace UMS.Controllers
                     EnrollmentId = entry.EnrollmentId,
                     SubjectId = dto.SubjectId,
                     AttendanceDate = dto.AttendanceDate.Date,
+                    MarkedByUserId = _context.ActorId,
                     IsPresent = entry.IsPresent
                 };
                 _context.AttendanceLogs.Add(attendanceLog);
@@ -73,21 +82,30 @@ namespace UMS.Controllers
                 }
             }
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return Ok("Attendance marked successfully.");
         }
+        [HttpGet]
+        public Task<ActionResult<PagedResultDTO<ResponseAttendanceLogDTO>>> GetLogs(
+            [FromQuery] QueryParamsDTO queryParams, [FromQuery] string? subjectId = null)
+            => ReadLogs(null, subjectId, queryParams);
+
         [HttpGet("enrollment/{enrollmentId}")]
-        public async Task<ActionResult<PagedResultDTO<ResponseAttendanceLogDTO>>> GetByEnrollment(
+        public Task<ActionResult<PagedResultDTO<ResponseAttendanceLogDTO>>> GetByEnrollment(
             int enrollmentId,
             [FromQuery] string? SubjectId = null,
             [FromQuery] QueryParamsDTO? queryParams = null)
+            => ReadLogs(enrollmentId, SubjectId, queryParams ?? new QueryParamsDTO());
+
+        private async Task<ActionResult<PagedResultDTO<ResponseAttendanceLogDTO>>> ReadLogs(
+            int? enrollmentId, string? SubjectId, QueryParamsDTO queryParams)
         {
-            queryParams ??= new QueryParamsDTO();
 
             var query = _context.AttendanceLogs
                 .Include(a => a.Enrollment)
                     .ThenInclude(e => e!.Student)
                 .Include(a => a.Subject)
-                .Where(a => a.EnrollmentId == enrollmentId);
+                .Where(a => enrollmentId == null || a.EnrollmentId == enrollmentId);
 
             if (!string.IsNullOrEmpty(SubjectId))
                 query = query.Where(a => a.SubjectId == SubjectId);

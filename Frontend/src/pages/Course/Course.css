@@ -1,0 +1,17 @@
+/* Module specific course styles */
+.cursor-pointer {
+  cursor: pointer;
+}
+
+.cursor-pointer:hover {
+  color: var(--primary) !important;
+}
+
+.btn-xs {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.75rem;
+}
+
+.p-1\.5 {
+  padding: 0.375rem !important;
+}

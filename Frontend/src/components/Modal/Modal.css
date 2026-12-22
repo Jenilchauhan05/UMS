@@ -1,0 +1,49 @@
+.modal-overlay-custom {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100vw;
+  height: 100vh;
+  background-color: rgba(15, 23, 42, 0.6);
+  backdrop-filter: blur(4px);
+  z-index: 2000;
+  display: flex;
+}
+
+.modal-dialog-custom {
+  width: 100%;
+  max-width: 500px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border-color);
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 40px);
+  overflow: hidden;
+  background-color: var(--bg-secondary);
+}
+
+.modal-size-sm { max-width: 380px; }
+.modal-size-md { max-width: 550px; }
+.modal-size-lg { max-width: 800px; }
+
+.modal-header-custom {
+  border-color: var(--border-color) !important;
+}
+
+.modal-title-custom {
+  color: var(--text-primary);
+}
+
+.close-btn-modal {
+  transition: transform 0.2s;
+}
+
+.close-btn-modal:hover {
+  transform: rotate(90deg);
+  color: var(--danger) !important;
+}
+
+.modal-body-custom {
+  overflow-y: auto;
+  color: var(--text-primary);
+}

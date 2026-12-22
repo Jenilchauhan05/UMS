@@ -20,6 +20,11 @@ namespace UMS.Controllers
         {
             _context = context;
         }
+        private Task<bool> SameSemesterAsync(int enrollmentId, string subjectId, int examId) =>
+            _context.Enrollments.AnyAsync(e => e.EnrollmentId == enrollmentId &&
+                _context.Subjects.Any(s => s.SubjectId == subjectId && s.SemesterId == e.SemesterId) &&
+                _context.Exams.Any(x => x.ExamId == examId && x.SemesterId == e.SemesterId));
+
         [HttpGet]
         public async Task<ActionResult<PagedResultDTO<ResponseMarksDTO>>> GetMarks([FromQuery] QueryParamsDTO queryParams)
         {
@@ -44,7 +49,7 @@ namespace UMS.Controllers
 
             var result = await _context.Marks
                 .Include(m => m.Enrollment)
-                    .ThenInclude(e => e.Student)
+                    .ThenInclude(e => e!.Student)
                 .Include(m => m.Subject)
                 .Include(m => m.Exam)
                 .ToPagedResultAsync(
@@ -72,7 +77,7 @@ namespace UMS.Controllers
         {
             var marks = await _context.Marks
                 .Include(m => m.Enrollment)
-                    .ThenInclude(e => e.Student)
+                    .ThenInclude(e => e!.Student)
                 .Include(m => m.Subject)
                 .Include(m => m.Exam)
                 .FirstOrDefaultAsync(m => m.MarksId == id);
@@ -94,10 +99,13 @@ namespace UMS.Controllers
             };
             return Ok(responseMarksDTO);
         }
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,Faculty")]
         [HttpPost]
         public async Task<ActionResult<ResponseMarksDTO>> PostMarks(CreateMarksDTO dto)
         {
+            if (User.IsInRole("Faculty") && !await _context.CanRecordAsync(dto.EnrollmentId, dto.SubjectId, dto.ExamId))
+                return Forbid();
+
             var enrollmentExists = await _context.Enrollments.AnyAsync(e => e.EnrollmentId == dto.EnrollmentId);
             if (!enrollmentExists)
             {
@@ -113,6 +121,9 @@ namespace UMS.Controllers
             {
                 return BadRequest("Exam with this ID does not exist.");
             }
+            if (!await SameSemesterAsync(dto.EnrollmentId, dto.SubjectId, dto.ExamId))
+                return BadRequest("Enrollment, subject and exam must belong to the same semester.");
+
             var alreadyExists = await _context.Marks.AnyAsync(m =>
                 m.EnrollmentId == dto.EnrollmentId &&
                 m.SubjectId == dto.SubjectId &&
@@ -134,7 +145,7 @@ namespace UMS.Controllers
 
             var savedMarks = await _context.Marks
                 .Include(m => m.Enrollment)
-                    .ThenInclude(e => e.Student)
+                    .ThenInclude(e => e!.Student)
                 .Include(m => m.Subject)
                 .Include(m => m.Exam)
                 .FirstOrDefaultAsync(m => m.MarksId == marks.MarksId);
@@ -153,7 +164,7 @@ namespace UMS.Controllers
             };
             return CreatedAtAction("GetMarks", new { id = marks.MarksId }, responseMarksDTO);
         }
-        [Authorize(Roles = "Admin")]
+        [Authorize(Roles = "Admin,Faculty")]
         [HttpPatch("{id}")]
         public async Task<IActionResult> UpdateMarks(int id, UpdateMarksDTO dto)
         {
@@ -161,6 +172,11 @@ namespace UMS.Controllers
             if (existingMarks == null) {
                 return NotFound();
             }
+            if (User.IsInRole("Faculty") &&
+                (existingMarks.EnrollmentId != dto.EnrollmentId || existingMarks.SubjectId != dto.SubjectId ||
+                 existingMarks.ExamId != dto.ExamId || !await _context.CanRecordAsync(dto.EnrollmentId, dto.SubjectId, dto.ExamId)))
+                return Forbid();
+
             if (dto.EnrollmentId > 0)
             {
                 existingMarks.EnrollmentId = dto.EnrollmentId;
@@ -173,6 +189,13 @@ namespace UMS.Controllers
             {
                 existingMarks.ExamId = dto.ExamId;
             }
+            if (!await SameSemesterAsync(existingMarks.EnrollmentId, existingMarks.SubjectId, existingMarks.ExamId))
+                return BadRequest("Enrollment, subject and exam must belong to the same semester.");
+            if (await _context.Marks.AnyAsync(m => m.MarksId != id &&
+                m.EnrollmentId == existingMarks.EnrollmentId && m.SubjectId == existingMarks.SubjectId &&
+                m.ExamId == existingMarks.ExamId))
+                return Conflict("Marks already exist for this enrollment, subject and exam.");
+
             if (dto.InternalMarks >= 0)
             {
                 existingMarks.InternalMarks = dto.InternalMarks;
@@ -187,7 +210,7 @@ namespace UMS.Controllers
 
                 var savedMarks = await _context.Marks
                     .Include(m => m.Enrollment)
-                        .ThenInclude(e => e.Student)
+                        .ThenInclude(e => e!.Student)
                     .Include(m => m.Subject)
                     .Include(m => m.Exam)
                     .FirstOrDefaultAsync(m => m.MarksId == existingMarks.MarksId);

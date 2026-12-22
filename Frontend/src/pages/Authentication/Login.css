@@ -1,0 +1,50 @@
+.login-card {
+  background-color: var(--bg-secondary);
+  border-radius: var(--radius-xl) !important;
+  border: 1px solid var(--border-color);
+  width: 100%;
+}
+
+.forgot-password-link {
+  color: var(--primary);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.forgot-password-link:hover {
+  text-decoration: underline;
+}
+
+/* Custom Input with Icon positioning */
+.input-group-custom {
+  position: relative;
+  width: 100%;
+}
+
+.input-group-icon {
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 0.95rem;
+  z-index: 10;
+  pointer-events: none;
+}
+
+.input-with-icon {
+  padding-left: 2.5rem !important;
+}
+
+.select-none {
+  user-select: none;
+}
+
+/* Custom sizes */
+.rounded-md {
+  border-radius: var(--radius-md) !important;
+}
+
+.py-2\.5 {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}

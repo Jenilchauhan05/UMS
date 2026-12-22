@@ -1,0 +1,73 @@
+.card-link {
+  color: inherit;
+}
+
+.icon-wrapper {
+  width: 48px;
+  height: 48px;
+  font-size: 1.25rem;
+}
+
+.bg-primary-light {
+  background-color: var(--primary-light) !important;
+}
+.bg-success-light {
+  background-color: var(--success-light) !important;
+}
+.bg-info-light {
+  background-color: var(--info-light) !important;
+}
+.bg-danger-light {
+  background-color: var(--danger-light) !important;
+}
+.bg-warning-light {
+  background-color: var(--warning-light) !important;
+}
+
+.text-primary {
+  color: var(--primary) !important;
+}
+.text-success {
+  color: var(--success) !important;
+}
+.text-info {
+  color: var(--info) !important;
+}
+.text-danger {
+  color: var(--danger) !important;
+}
+.text-warning {
+  color: var(--warning) !important;
+}
+
+.text-primary-text {
+  color: var(--text-primary);
+}
+
+.hover-bg-light:hover {
+  background-color: var(--bg-primary);
+  transition: background-color 0.2s;
+}
+
+.date-block {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  border-radius: var(--radius-md);
+  line-height: 1.2;
+}
+
+.gap-2\.5 {
+  gap: 0.625rem;
+}
+
+.px-2\.5 {
+  padding-left: 0.625rem;
+  padding-right: 0.625rem;
+}
+
+.py-2\.5 {
+  padding-top: 0.625rem;
+  padding-bottom: 0.625rem;
+}

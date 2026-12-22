@@ -4,7 +4,6 @@ using UMS.Data;
 using UMS.Models;
 using Microsoft.EntityFrameworkCore;
 using UMS.DTOs;
-using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using UMS.Common;
 using System.Linq.Expressions;
@@ -17,26 +16,22 @@ namespace UMS.Controllers
         public class DepartmentController : ControllerBase
         {
             private readonly AppDbContext _context;
-            private readonly IValidator<CreateDepartmentDTO> _validator;
-            public DepartmentController(AppDbContext context, IValidator<CreateDepartmentDTO> validator)
-        {
-            _context = context;
-            _validator = validator;
-        }
-        public DepartmentController(AppDbContext context)
+            public DepartmentController(AppDbContext context)
             {
                 _context = context;
             }
 
             [HttpGet]
-            public async Task<ActionResult<PagedResultDTO<ResponseDepartmentDTO>>> GetDepartments([FromQuery] QueryParamsDTO queryParams)
+            public async Task<ActionResult<PagedResultDTO<ResponseDepartmentDTO>>> GetDepartments([FromQuery] QueryParamsDTO queryParams,
+                [FromQuery] bool? isActive = null)
             {
                 var sortableFields = new Dictionary<string, Expression<Func<Department, object>>>
                 {
                     ["DepartmentName"] = d => d.DepartmentName,
                     ["DepartmentCode"] = d => d.DepartmentCode,
                     ["CreatedAt"] = d => d.CreatedAt,
-                    ["DepartmentId"] = d => d.DepartmentId
+                    ["DepartmentId"] = d => d.DepartmentId,
+                    ["IsActive"] = d => d.IsActive
                 };
 
                 Expression<Func<Department, bool>>? searchPredicate = null;
@@ -48,7 +43,10 @@ namespace UMS.Controllers
                                         || (d.Description != null && d.Description.ToLower().Contains(search));
                 }
 
-                var result = await _context.Departments
+                var query = _context.Departments.AsNoTracking();
+                if (isActive.HasValue) query = query.Where(row => row.IsActive == isActive.Value);
+
+                var result = await query
                     .ToPagedResultAsync(
                         queryParams,
                         sortableFields,
@@ -112,7 +110,7 @@ namespace UMS.Controllers
 
             [Authorize(Roles = "Admin")]
             [HttpPatch("{id}")]
-            public async Task<IActionResult> UpdateDepartment(string id, UpdateDepartmentDTO department)
+            public async Task<IActionResult> UpdateDepartment(string id, UpdateDepartmentDTO department, [FromQuery] bool clearDescription = false)
             {
                 var existingDepartment = await _context.Departments.FindAsync(id);
 
@@ -128,7 +126,8 @@ namespace UMS.Controllers
                 {
                     existingDepartment.DepartmentCode = department.DepartmentCode;
                 }
-                if (!string.IsNullOrWhiteSpace(department.Description))
+                if (clearDescription) existingDepartment.Description = string.Empty;
+                else if (!string.IsNullOrWhiteSpace(department.Description))
                 {
                     existingDepartment.Description = department.Description;
                 }
@@ -157,13 +156,18 @@ namespace UMS.Controllers
             [HttpDelete("{id}")]
             public async Task<IActionResult> DeleteDepartment(string id)
             {
+                await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 var department = await _context.Departments.FindAsync(id);
                 if (department == null)
                 {
                     return NotFound();
                 }
+                if (await _context.Courses.AnyAsync(row => row.DepartmentId == id))
+                    return Conflict("This department is in use. Reassign linked records before deleting it.");
+
                 _context.Departments.Remove(department);
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
                 return NoContent();
             }
 

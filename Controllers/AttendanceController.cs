@@ -42,7 +42,7 @@ namespace UMS.Controllers
 
             var result = await _context.Attendances
                 .Include(a => a.Enrollment)
-                    .ThenInclude(e => e.Student)
+                    .ThenInclude(e => e!.Student)
                 .Include(a => a.Subject)
                 .ToPagedResultAsync(
                     queryParams,
@@ -67,7 +67,7 @@ namespace UMS.Controllers
         {
             var a = await _context.Attendances
                 .Include(a => a.Enrollment)
-                    .ThenInclude(e => e.Student)
+                    .ThenInclude(e => e!.Student)
                 .Include(a => a.Subject)
                 .FirstOrDefaultAsync(a => a.AttendanceId == id);
 
@@ -92,6 +92,8 @@ namespace UMS.Controllers
         [HttpPost]
         public async Task<ActionResult<ResponseAttendenceDTO>> PostAttendance(CreateAttendenceDTO dto)
         {
+            if (User.IsInRole("Faculty") && !await _context.CanRecordAsync(dto.EnrollmentId, dto.SubjectId))
+                return Forbid();
             var enrollmentExists = await _context.Enrollments.AnyAsync(e => e.EnrollmentId == dto.EnrollmentId);
             if (!enrollmentExists)
             {
@@ -124,7 +126,7 @@ namespace UMS.Controllers
 
             var savedAttendance = await _context.Attendances
                 .Include(a => a.Enrollment)
-                    .ThenInclude(e => e.Student)
+                    .ThenInclude(e => e!.Student)
                 .Include(a => a.Subject)
                 .FirstOrDefaultAsync(a => a.AttendanceId == Attendance.AttendanceId);
 
@@ -150,6 +152,10 @@ namespace UMS.Controllers
             {
                 return NotFound();
             }
+            if (User.IsInRole("Faculty") && !await _context.CanRecordAsync(
+                dto.EnrollmentId > 0 ? dto.EnrollmentId : existingAttendance.EnrollmentId,
+                string.IsNullOrWhiteSpace(dto.SubjectId) ? existingAttendance.SubjectId : dto.SubjectId))
+                return Forbid();
             if (!string.IsNullOrWhiteSpace(dto.SubjectId))
             {
                 existingAttendance.SubjectId = dto.SubjectId;
@@ -176,7 +182,7 @@ namespace UMS.Controllers
 
                 var savedAttendance = await _context.Attendances
                     .Include(a => a.Enrollment)
-                        .ThenInclude(e => e.Student)
+                        .ThenInclude(e => e!.Student)
                     .Include(a => a.Subject)
                     .FirstOrDefaultAsync(a => a.AttendanceId == existingAttendance.AttendanceId);
 

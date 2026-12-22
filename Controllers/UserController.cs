@@ -1,3 +1,4 @@
+using UMS.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMS.Data;
@@ -19,20 +20,23 @@ namespace UMS.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ResponseUserDTO>>> GetUsers()
+        public async Task<ActionResult<PagedResultDTO<ResponseUserDTO>>> GetUsers([FromQuery] QueryParamsDTO query)
         {
-            var users = await _context.Users
-                .Include(u => u.Role)
-                .Select(u => new ResponseUserDTO
+            var term = query.Search?.Trim() ?? string.Empty;
+            var result = await _context.Users.ToPagedResultAsync(query,
+                new()
                 {
-                    UserId = u.UserId,
-                    RoleId = u.RoleId,
-                    RoleName = u.Role != null ? u.Role.RoleName : string.Empty,
-                    Email = u.Email,
-                    IsActive = u.IsActive
-                })
-                .ToListAsync();
-            return Ok(users);
+                    ["UserId"] = u => u.UserId, ["Email"] = u => u.Email,
+                    ["RoleId"] = u => u.RoleId, ["RoleName"] = u => u.Role!.RoleName,
+                    ["IsActive"] = u => u.IsActive
+                },
+                u => u.Email.Contains(term) || u.Role!.RoleName.Contains(term),
+                u => new ResponseUserDTO
+                {
+                    UserId = u.UserId, Email = u.Email, RoleId = u.RoleId,
+                    RoleName = u.Role!.RoleName, IsActive = u.IsActive
+                }, "UserId");
+            return Ok(result);
         }
         [HttpGet("{id}")]
         public async Task<ActionResult<ResponseUserDTO>> GetUser(int id)
@@ -100,6 +104,11 @@ namespace UMS.Controllers
             {
                 return NotFound();
             }
+            var changingRole = dto.RoleId != 0 && dto.RoleId != existingUser.RoleId;
+            if (id == _context.ActorId && (changingRole || !dto.IsActive))
+                return Conflict("You cannot disable or change the role of your own account.");
+            if (changingRole && await HasProfileAsync(id))
+                return Conflict("Cannot change the role of a linked profile.");
             if (!string.IsNullOrWhiteSpace(dto.Email) && dto.Email != existingUser.Email)
             {
                 var emailExists = await _context.Users.AnyAsync(u => u.Email == dto.Email && u.UserId != id);
@@ -114,7 +123,7 @@ namespace UMS.Controllers
                 if (dto.Password.Length < 6)
                 {
                     return BadRequest("Password must be at least 6 characters long.");
-                } 
+                }
                 existingUser.Password = BCrypt.Net.BCrypt.HashPassword(dto.Password);
             }
             existingUser.IsActive = dto.IsActive;
@@ -150,15 +159,23 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteUser(int id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var user = await _context.Users.FindAsync(id);
             if (user == null)
             {
                 return NotFound();
             }
+            if (id == _context.ActorId || await HasProfileAsync(id))
+                return Conflict("Cannot delete your own account or a user with a linked profile.");
             _context.Users.Remove(user);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
+        private async Task<bool> HasProfileAsync(int id) =>
+            await _context.Students.AnyAsync(s => s.UserId == id) ||
+            await _context.Faculties.AnyAsync(f => f.UserId == id);
+
         private async Task<bool> UserExistsAsync(string email)
         {
             return await _context.Users.AnyAsync(u => u.Email == email);

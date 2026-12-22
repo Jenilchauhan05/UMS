@@ -97,7 +97,7 @@ namespace UMS.Controllers
 
                 LowAttendanceAlerts = await _context.Attendances
                     .Include(a => a.Enrollment)
-                        .ThenInclude(e => e.Student)
+                        .ThenInclude(e => e!.Student)
                     .Include(a => a.Subject)
                     .Where(a => a.TotalLectures > 0 && 
                         ((double)a.PresentLectures / a.TotalLectures) * 100 < 75)

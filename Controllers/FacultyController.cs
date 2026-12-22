@@ -101,7 +101,7 @@ namespace UMS.Controllers
         [HttpPost]
         public async Task<ActionResult<ResponseFacultyDTO>> PostFaculty(CreateFacultyDTO dto)
         {
-            var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId);
+            var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId && u.Role!.RoleName == "Faculty");
             if (!userExists)
             {
                 return BadRequest("User not found.");
@@ -121,6 +121,7 @@ namespace UMS.Controllers
             {
                 return BadRequest("Faculty code already exists.");
             }
+            if (!string.IsNullOrWhiteSpace(dto.Photo)) return Forbid();
             var faculty = new Faculty
             {
                 FacultyId = Guid.NewGuid().ToString(),
@@ -132,7 +133,7 @@ namespace UMS.Controllers
                 Experience = dto.Experience,
                 OfficeNumber = dto.OfficeNumber,
                 Phone = dto.Phone,
-                Photo = dto.Photo
+                Photo = string.Empty
             };
             _context.Faculties.Add(faculty);
             await _context.SaveChangesAsync();
@@ -159,7 +160,7 @@ namespace UMS.Controllers
         }
         [Authorize(Roles = "Admin")]
         [HttpPatch("{id}")]
-        public async Task<IActionResult> UpdateFaculty(string id, UpdateFacultyDTO dto)
+        public async Task<IActionResult> UpdateFaculty(string id, UpdateFacultyDTO dto, [FromQuery] bool clearPhoto = false, [FromQuery] bool setExperience = false)
         {
             var existingFaculty = await _context.Faculties.FindAsync(id);
             if (existingFaculty == null)
@@ -174,7 +175,7 @@ namespace UMS.Controllers
             {
                 existingFaculty.Designation = dto.Designation;
             }
-            if (dto.Experience > 0)
+            if (dto.Experience > 0 || (setExperience && dto.Experience == 0))
             {
                 existingFaculty.Experience = dto.Experience;
             }
@@ -186,10 +187,8 @@ namespace UMS.Controllers
             {
                 existingFaculty.Phone = dto.Phone;
             }
-            if (!string.IsNullOrWhiteSpace(dto.Photo))
-            {
-                existingFaculty.Photo = dto.Photo;
-            }
+            if (clearPhoto || (!string.IsNullOrWhiteSpace(dto.Photo) && dto.Photo != existingFaculty.Photo))
+                return Forbid();
             if (!string.IsNullOrWhiteSpace(dto.SemesterId) && dto.SemesterId != existingFaculty.SemesterId)
             {
                 var semesterExists = await _context.Semesters.AnyAsync(s => s.SemesterId == dto.SemesterId);
@@ -210,7 +209,7 @@ namespace UMS.Controllers
             }
             if (dto.UserId != 0 && dto.UserId != existingFaculty.UserId)
             {
-                var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId);
+                var userExists = await _context.Users.AnyAsync(u => u.UserId == dto.UserId && u.Role!.RoleName == "Faculty");
                 if (!userExists)
                 {
                     return BadRequest("User not found.");

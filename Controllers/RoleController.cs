@@ -1,3 +1,4 @@
+using UMS.Common;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using UMS.Data;
@@ -19,16 +20,15 @@ namespace UMS.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<ActionResult<IEnumerable<ResponseRoleDTO>>> GetRoles()
+        public async Task<ActionResult<PagedResultDTO<ResponseRoleDTO>>> GetRoles([FromQuery] QueryParamsDTO query)
         {
-            var Roles =  await _context.Roles.Select(r => new ResponseRoleDTO
-            {
-                RoleId = r.RoleId,
-                RoleName = r.RoleName
-            }).ToListAsync();
-            return Ok(Roles);
+            var term = query.Search?.Trim() ?? string.Empty;
+            var result = await _context.Roles.ToPagedResultAsync(query,
+                new() { ["RoleId"] = r => r.RoleId, ["RoleName"] = r => r.RoleName },
+                r => r.RoleName.Contains(term),
+                r => new ResponseRoleDTO { RoleId = r.RoleId, RoleName = r.RoleName }, "RoleId");
+            return Ok(result);
         }
-
         [HttpGet("{id}")]
         public async Task<ActionResult<ResponseRoleDTO>> GetRole(int id)
         {
@@ -84,7 +84,12 @@ namespace UMS.Controllers
             }
             if (!string.IsNullOrWhiteSpace(role.RoleName))
             {
-                existingRole.RoleName = role.RoleName;
+                var name = role.RoleName.Trim();
+                if (IsBuiltIn(existingRole.RoleName) && name != existingRole.RoleName)
+                    return Conflict("Built-in roles cannot be renamed.");
+                if (await _context.Roles.AnyAsync(r => r.RoleId != id && r.RoleName == name))
+                    return Conflict("Role already exists.");
+                existingRole.RoleName = name;
             }
             try
             {
@@ -105,15 +110,22 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteRole(int id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var role = await _context.Roles.FindAsync(id);
             if (role == null)
             {
                 return NotFound();
             }
+            if (IsBuiltIn(role.RoleName) || await _context.Users.AnyAsync(u => u.RoleId == id))
+                return Conflict("Cannot delete a built-in role or one assigned to users.");
             _context.Roles.Remove(role);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
+
+        private static bool IsBuiltIn(string name) =>
+            name is "Admin" or "Faculty" or "Student";
 
         private async Task<bool> RoleExistsAsync(string roleName)
         {

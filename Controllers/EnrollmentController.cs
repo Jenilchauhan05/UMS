@@ -44,7 +44,7 @@ namespace UMS.Controllers
             var result = await _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Semester)
-                    .ThenInclude(s => s.Course)
+                    .ThenInclude(s => s!.Course)
                 .ToPagedResultAsync(
                     queryParams,
                     sortableFields,
@@ -71,7 +71,7 @@ namespace UMS.Controllers
             var enrollment = await _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Semester)
-                    .ThenInclude(s => s.Course)
+                    .ThenInclude(s => s!.Course)
                 .FirstOrDefaultAsync(e => e.EnrollmentId == id);
             if (enrollment == null)
             {
@@ -120,8 +120,8 @@ namespace UMS.Controllers
             var savedEnrollment = await _context.Enrollments
                 .Include(e => e.Student)
                 .Include(e => e.Semester)
-                    .ThenInclude(s => s.Course)
-                        .ThenInclude(c => c.Department)
+                    .ThenInclude(s => s!.Course)
+                        .ThenInclude(c => c!.Department)
                 .FirstOrDefaultAsync(e => e.EnrollmentId == enrollment.EnrollmentId);
             
             var responseEnrollment = new ResponseEnrollmentDTO
@@ -147,6 +147,13 @@ namespace UMS.Controllers
             {
                 return NotFound();
             }
+            if (((!string.IsNullOrWhiteSpace(dto.StudentId) && dto.StudentId != existingEnrollment.StudentId) ||
+                 (!string.IsNullOrWhiteSpace(dto.SemesterId) && dto.SemesterId != existingEnrollment.SemesterId)) &&
+                (await _context.Attendances.AnyAsync(a => a.EnrollmentId == id) ||
+                 await _context.AttendanceLogs.AnyAsync(a => a.EnrollmentId == id) ||
+                 await _context.Marks.AnyAsync(m => m.EnrollmentId == id)))
+                return Conflict("Cannot change student or semester after recording attendance or marks.");
+
             if (!string.IsNullOrWhiteSpace(dto.StudentId))
             {
                 var studentExists = await _context.Students.AnyAsync(s => s.StudentId == dto.StudentId);
@@ -184,8 +191,8 @@ namespace UMS.Controllers
                 var savedEnrollment = await _context.Enrollments
                     .Include(e => e.Student)
                     .Include(e => e.Semester)
-                        .ThenInclude(s => s.Course)
-                            .ThenInclude(c => c.Department)
+                        .ThenInclude(s => s!.Course)
+                            .ThenInclude(c => c!.Department)
                     .FirstOrDefaultAsync(e => e.EnrollmentId == existingEnrollment.EnrollmentId);
 
                 var responseEnrollment = new ResponseEnrollmentDTO
@@ -211,13 +218,19 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteEnrollment(int id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var enrollment = await _context.Enrollments.FindAsync(id);
             if (enrollment == null)
             {
                 return NotFound();
             }
+            if (await _context.Attendances.AnyAsync(a => a.EnrollmentId == id) ||
+                await _context.AttendanceLogs.AnyAsync(a => a.EnrollmentId == id) ||
+                await _context.Marks.AnyAsync(m => m.EnrollmentId == id))
+                return Conflict("This enrollment has linked records and cannot be deleted.");
             _context.Enrollments.Remove(enrollment);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
         private async Task<bool> EnrollmentExistsAsync(int id)

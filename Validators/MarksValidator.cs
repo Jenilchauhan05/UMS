@@ -19,6 +19,10 @@ namespace UMS.Validators
                 .GreaterThan(0)
                 .WithMessage("ExamId must be greater than 0.");
 
+            RuleFor(x => x.ExternalMarks)
+                .Must((dto, external) => (long)dto.InternalMarks + external <= 100)
+                .WithMessage("Internal and external marks together cannot exceed 100.");
+
             RuleFor(x => x.InternalMarks)
                 .GreaterThanOrEqualTo(0)
                 .WithMessage("Internal marks must be greater than or equal to 0.");
@@ -44,6 +48,10 @@ namespace UMS.Validators
             RuleFor(x => x.ExamId)
                 .GreaterThan(0)
                 .WithMessage("ExamId must be greater than 0.");
+
+            RuleFor(x => x.ExternalMarks)
+                .Must((dto, external) => (long)dto.InternalMarks + external <= 100)
+                .WithMessage("Internal and external marks together cannot exceed 100.");
 
             RuleFor(x => x.InternalMarks)
                 .GreaterThanOrEqualTo(0)

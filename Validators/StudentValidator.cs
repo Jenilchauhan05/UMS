@@ -3,7 +3,7 @@ using UMS.DTOs;
 
 namespace UMS.Validators
 {
-    public class CreateStudentDTOValidator : AbstractValidator<CreateStudentDTO>
+    public class CreateStudentDTOValidator : StudentProfileValidator<CreateStudentDTO>
     {
         public CreateStudentDTOValidator()
         {
@@ -34,7 +34,7 @@ namespace UMS.Validators
         }
     }
 
-    public class UpdateStudentDTOValidator : AbstractValidator<UpdateStudentDTO>
+    public class UpdateStudentDTOValidator : StudentProfileValidator<UpdateStudentDTO>
     {
         public UpdateStudentDTOValidator()
         {

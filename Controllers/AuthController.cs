@@ -60,6 +60,14 @@ namespace UMS.Controllers
             return Ok(response);
         }
 
+        [HttpGet("student-role")]
+        public async Task<IActionResult> StudentRole()
+        {
+            var role = await _context.Roles.Where(r => r.RoleName == "Student")
+                .Select(r => new { r.RoleId }).FirstOrDefaultAsync();
+            return role == null ? NotFound("Student registration is unavailable.") : Ok(role);
+        }
+
         [HttpPost("register")]
         public async Task<ActionResult<ResponseUserDTO>> Register(RegisterDTO dto)
         {
@@ -68,6 +76,10 @@ namespace UMS.Controllers
             {
                 return BadRequest("Invalid role ID.");
             }
+
+            // Keep student signup public. Only administrators can provision privileged accounts.
+            if (!User.IsInRole("Admin") && (User.Identity?.IsAuthenticated == true || role.RoleName != "Student"))
+                return Forbid();
 
             var emailExists = await _context.Users.AnyAsync(u => u.Email.ToLower() == dto.Email.ToLower());
             if (emailExists)

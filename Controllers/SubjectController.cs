@@ -21,14 +21,18 @@ namespace UMS.Controllers
             _context = context;
         }
         [HttpGet]
-        public async Task<ActionResult<PagedResultDTO<ResponseSubjectDTO>>> GetSubjects([FromQuery] QueryParamsDTO queryParams)
+        public async Task<ActionResult<PagedResultDTO<ResponseSubjectDTO>>> GetSubjects([FromQuery] QueryParamsDTO queryParams,
+            [FromQuery] bool? isActive = null, [FromQuery] string? courseId = null, [FromQuery] string? semesterId = null)
         {
             var sortableFields = new Dictionary<string, Expression<Func<Subject, object>>>
             {
                 ["SubjectName"] = s => s.SubjectName,
                 ["SubjectCode"] = s => s.SubjectCode,
                 ["Credits"] = s => s.Credits,
-                ["SubjectId"] = s => s.SubjectId
+                ["SubjectId"] = s => s.SubjectId,
+                ["SemesterName"] = s => s.Semester!.SemesterName,
+                ["CourseName"] = s => s.Semester!.Course!.CourseName,
+                ["IsActive"] = s => s.IsActive
             };
 
             Expression<Func<Subject, bool>>? searchPredicate = null;
@@ -39,7 +43,12 @@ namespace UMS.Controllers
                                     || (s.SubjectCode != null && s.SubjectCode.ToLower().Contains(search));
             }
 
-            var result = await _context.Subjects
+            var query = _context.Subjects.AsNoTracking();
+            if (isActive.HasValue) query = query.Where(row => row.IsActive == isActive.Value);
+            if (!string.IsNullOrWhiteSpace(courseId)) query = query.Where(row => row.Semester!.CourseId == courseId);
+            if (!string.IsNullOrWhiteSpace(semesterId)) query = query.Where(row => row.SemesterId == semesterId);
+
+            var result = await query
                 .Include(s => s.Semester)
                 .ToPagedResultAsync(
                     queryParams,
@@ -182,13 +191,20 @@ namespace UMS.Controllers
         [HttpDelete("{id}")]
         public async Task<IActionResult> DeleteSubject(string id)
         {
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var subject = await _context.Subjects.FindAsync(id);
             if (subject == null)
             {
                 return NotFound();
             }
+            if (await _context.Attendances.AnyAsync(row => row.SubjectId == id) ||
+                await _context.Marks.AnyAsync(row => row.SubjectId == id) ||
+                await _context.AttendanceLogs.AnyAsync(row => row.SubjectId == id))
+                return Conflict("This subject is in use. Reassign linked records before deleting it.");
+
             _context.Subjects.Remove(subject);
             await _context.SaveChangesAsync();
+            await transaction.CommitAsync();
             return NoContent();
         }
 
